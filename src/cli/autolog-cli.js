@@ -3,6 +3,7 @@
 const fs = require('node:fs/promises');
 const path = require('node:path');
 const { runDtpDryRun } = require('../e2e/dtp-dry-run');
+const { runDtpApply } = require('../e2e/dtp-apply');
 const { createObsidianWriter } = require('../obsidian-writer');
 
 function failure(error_code, reason) {
@@ -11,12 +12,12 @@ function failure(error_code, reason) {
 
 function parsePreviewArgs(argv) {
   if (!Array.isArray(argv) || argv.length !== 4
-      || argv[0] !== 'preview' || argv[2] !== '--vault'
+      || !['preview', 'apply'].includes(argv[0]) || argv[2] !== '--vault'
       || typeof argv[1] !== 'string' || argv[1].length === 0
       || typeof argv[3] !== 'string' || argv[3].length === 0) {
     return null;
   }
-  return { artifact_file: argv[1], vault_directory: argv[3] };
+  return { command: argv[0], artifact_file: argv[1], vault_directory: argv[3] };
 }
 
 async function runAutologCli(argv, dependencies = {}) {
@@ -24,7 +25,7 @@ async function runAutologCli(argv, dependencies = {}) {
   if (!parsed) {
     return failure(
       'invalid_command',
-      'usage: node src/index.js autolog preview ARTIFACT_FILE --vault VAULT_DIR',
+      'usage: node src/index.js autolog preview|apply ARTIFACT_FILE --vault VAULT_DIR',
     );
   }
   const filesystem = dependencies.fs_impl || fs;
@@ -52,6 +53,7 @@ async function runAutologCli(argv, dependencies = {}) {
   }
 
   const createWriter = dependencies.create_writer || createObsidianWriter;
+  const runApply = dependencies.run_apply || runDtpApply;
   const runDryRun = dependencies.run_dry_run || runDtpDryRun;
   let writer;
   try {
@@ -61,18 +63,26 @@ async function runAutologCli(argv, dependencies = {}) {
   }
   let result;
   try {
-    result = await runDryRun({ artifact_file: artifactFile, writer });
+    result = parsed.command === 'apply'
+      ? await runApply({ artifact_file: artifactFile, writer })
+      : await runDryRun({ artifact_file: artifactFile, writer });
   } catch {
-    return failure('preview_failed', 'preview failed');
+    return failure(`${parsed.command}_failed`, `${parsed.command} failed`);
   }
   if (!result || typeof result !== 'object') {
-    return failure('preview_failed', 'preview failed');
+    return failure(`${parsed.command}_failed`, `${parsed.command} failed`);
   }
   if (result.ok !== true) {
     return failure(
-      typeof result.error_code === 'string' ? result.error_code : 'preview_failed',
-      typeof result.reason === 'string' ? result.reason : 'preview failed',
+      typeof result.error_code === 'string' ? result.error_code : `${parsed.command}_failed`,
+      typeof result.reason === 'string' ? result.reason : `${parsed.command} failed`,
     );
+  }
+  if (parsed.command === 'apply') {
+    if (!Array.isArray(result.applied)) return failure('apply_failed', 'apply failed');
+    return { ok: true, applied: result.applied.map(({ module_id, document }) => ({
+      module_id, document,
+    })) };
   }
   if (!Array.isArray(result.intents)) return failure('preview_failed', 'preview failed');
   return {

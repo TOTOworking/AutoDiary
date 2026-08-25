@@ -83,7 +83,14 @@ Manual preview command:
 node src/index.js autolog preview ARTIFACT_FILE --vault VAULT_DIR
 ```
 
-The command is always a dry run. It does not expose an apply mode.
+The preview command is always a dry run.
+
+Manual apply uses the same explicit artifact, deterministic Router, Writer markers,
+and backup protections:
+
+```powershell
+node src/index.js autolog apply ARTIFACT_FILE --vault VAULT_DIR
+```
 
 ```powershell
 npm test
