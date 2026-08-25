@@ -62,6 +62,14 @@ closed request/response boundary. The DeepSeek Responses API transport is
 implemented and locally tested only with injected fake fetch functions. No real
 DeepSeek request has been made; a real-credential smoke test remains pending.
 
+## Module Router Core V1
+
+The Module Router uses a closed, code-defined registry and deterministic rules
+to convert validated Final DTP records into Obsidian Writer-compatible Write
+Intents. Routing does not use AI, inspect a Vault, access the filesystem, or
+write Markdown files. Unknown records fail closed instead of being guessed.
+This is a local routing core, not automatic synchronization.
+
 ```powershell
 npm test
 npm run check
@@ -69,7 +77,6 @@ npm run check
 
 ## Not implemented
 
-This slice has no production AI provider, production DTP generation CLI,
-scheduler, production DTP persistence or canonical manifest, Obsidian Writer,
-Module Routing, GUI, database, API calls, or Cyberboss/ImprintMemory source
-dependency. It does not modify, move, delete, or repair Candidate files.
+This slice has no scheduler, automatic synchronization, production DTP
+persistence or canonical manifest, GUI, database, or Cyberboss/ImprintMemory
+source dependency. It does not modify, move, delete, or repair Candidate files.
