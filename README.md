@@ -70,6 +70,13 @@ Intents. Routing does not use AI, inspect a Vault, access the filesystem, or
 write Markdown files. Unknown records fail closed instead of being guessed.
 This is a local routing core, not automatic synchronization.
 
+## End-to-end dry run
+
+A local validation path is available from a specified DTP Artifact through the
+Artifact Adapter and deterministic Module Router to Obsidian Writer dry-run
+results. Dry-run reads only explicitly supplied files and never applies a write.
+Real Vault synchronization is not enabled.
+
 ```powershell
 npm test
 npm run check
