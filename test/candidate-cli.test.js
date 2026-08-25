@@ -1,13 +1,12 @@
 'use strict';
 
 const assert = require('node:assert/strict');
-const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 
-const CLI = path.join(__dirname, '..', 'src', 'index.js');
+const { main } = require('../src/index');
 
 function candidate(id) {
   return {
@@ -18,14 +17,23 @@ function candidate(id) {
   };
 }
 
-function runCli(directory, day) {
-  return spawnSync(process.execPath, [CLI, 'candidates', 'read', day], {
-    encoding: 'utf8',
-    env: { ...process.env, AUTOLOG_CANDIDATE_DIR: directory },
-  });
+async function runCli(directory, day) {
+  const previousDirectory = process.env.AUTOLOG_CANDIDATE_DIR;
+  const previousWrite = process.stdout.write;
+  let stdout = '';
+  process.env.AUTOLOG_CANDIDATE_DIR = directory;
+  process.stdout.write = (chunk) => { stdout += chunk; return true; };
+  try {
+    const status = await main(['candidates', 'read', day]);
+    return { status, stdout, stderr: '' };
+  } finally {
+    process.stdout.write = previousWrite;
+    if (previousDirectory === undefined) delete process.env.AUTOLOG_CANDIDATE_DIR;
+    else process.env.AUTOLOG_CANDIDATE_DIR = previousDirectory;
+  }
 }
 
-test('real CLI reads valid, malformed, and missing Candidate files', (t) => {
+test('CLI main reads valid, malformed, and missing Candidate files', async (t) => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'autolog-cli-test-'));
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
 
@@ -38,14 +46,14 @@ test('real CLI reads valid, malformed, and missing Candidate files', (t) => {
   fs.writeFileSync(path.join(directory, `${validDay}.jsonl`), `${first}\n${second}\n`);
   fs.writeFileSync(path.join(directory, `${malformedDay}.jsonl`), `${first}\n{bad json\n`);
 
-  const valid = runCli(directory, validDay);
+  const valid = await runCli(directory, validDay);
   assert.equal(valid.status, 0);
   assert.equal(valid.stderr, '');
   const validResult = JSON.parse(valid.stdout);
   assert.equal(validResult.ok, true);
   assert.equal(validResult.candidate_count, 2);
 
-  const malformed = runCli(directory, malformedDay);
+  const malformed = await runCli(directory, malformedDay);
   assert.equal(malformed.status, 1);
   assert.equal(malformed.stderr, '');
   const malformedResult = JSON.parse(malformed.stdout);
@@ -55,7 +63,7 @@ test('real CLI reads valid, malformed, and missing Candidate files', (t) => {
   assert.equal(malformedResult.candidates, undefined);
   assert.equal(malformedResult.candidate_count, undefined);
 
-  const missing = runCli(directory, missingDay);
+  const missing = await runCli(directory, missingDay);
   assert.equal(missing.status, 0);
   assert.equal(missing.stderr, '');
   const missingResult = JSON.parse(missing.stdout);

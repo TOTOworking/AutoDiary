@@ -1,15 +1,16 @@
 # AutoLog
 
 AutoLog is an independent project for ingesting factual event evidence through a
-file protocol. This first slice implements a minimal, read-only Candidate Event
-V1 JSONL reader and CLI.
+file protocol. The current slice implements the read-only Candidate Event V1
+JSONL reader and the internal DTP Core V1 processing pipeline.
 
 ## Current slice
 
 The reader selects a `YYYY-MM-DD.jsonl` file for a requested logical day, parses
 every record, validates the closed Candidate Event V1 schema, and fails the whole
-read if any physical line is malformed. A missing or empty file is a successful
-read containing zero candidates.
+read if any physical line is malformed. It reports `source_status` and the SHA-256
+of the exact source bytes; missing and zero-byte files are distinct successful
+zero-input results.
 
 Candidate Event V1 requires string fields `id`, `captured_at`, `claim`, and
 `evidence`. Optional `mode` is one of `planned`, `uncertain`, or `conditional`;
@@ -44,6 +45,16 @@ The CLI prints JSON and exits with status 0 for successful reads (including a
 missing file), or status 1 for invalid input, invalid files, and command errors.
 Ordinary errors do not print stack traces.
 
+## DTP Core V1
+
+The internal processor accepts an injected structured-generation provider for
+non-empty input. The provider supplies only a closed DTP Proposal V1 semantic
+record list. Program code validates exact-once Candidate coverage, time and
+resolution invariants, derives modes and source snapshots from the Reader, and
+creates deterministic processing and record IDs. A separate Final DTP validator
+rechecks the complete packet against the Reader result. Tests use a fake provider;
+there is no production provider or provider network call in this slice.
+
 ```powershell
 npm test
 npm run check
@@ -51,6 +62,7 @@ npm run check
 
 ## Not implemented
 
-This slice does not modify, move, delete, repair, deduplicate, resolve, classify,
-or time-parse Candidates. It has no DTP, scheduler, GUI, database, Obsidian
-integration, AI/API calls, or Cyberboss/ImprintMemory source dependency.
+This slice has no production AI provider, production DTP generation CLI,
+scheduler, production DTP persistence or canonical manifest, Obsidian Writer,
+Module Routing, GUI, database, API calls, or Cyberboss/ImprintMemory source
+dependency. It does not modify, move, delete, or repair Candidate files.

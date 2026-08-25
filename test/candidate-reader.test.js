@@ -10,6 +10,7 @@ const { readCandidates } = require('../src/candidate-reader');
 const { getCandidateDirectory } = require('../src/config');
 
 const DAY = '2026-08-25';
+const EMPTY_SHA = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
 
 function validCandidate(overrides = {}) {
   return {
@@ -35,8 +36,31 @@ test('missing file returns a successful empty result', async (t) => {
   t.after(() => fs.rm(directory, { recursive: true, force: true }));
   const result = await readCandidates(directory, DAY);
   assert.equal(result.ok, true);
+  assert.equal(result.source_status, 'missing');
+  assert.equal(result.source_sha256, null);
   assert.equal(result.candidate_count, 0);
   assert.deepEqual(result.candidates, []);
+});
+
+test('empty file returns empty status and the zero-byte hash', async (t) => {
+  const { directory } = await fixture(t, '');
+  const result = await readCandidates(directory, DAY);
+  assert.equal(result.source_status, 'empty');
+  assert.equal(result.source_sha256, EMPTY_SHA);
+  assert.equal(result.candidate_count, 0);
+});
+
+test('hash is over exact bytes including line endings and trailing newline', async (t) => {
+  const line = JSON.stringify(validCandidate());
+  const variants = [line, `${line}\n`, `${line}\r\n`];
+  const hashes = [];
+  for (const content of variants) {
+    const { directory } = await fixture(t, content);
+    const result = await readCandidates(directory, DAY);
+    assert.equal(result.source_status, 'present');
+    hashes.push(result.source_sha256);
+  }
+  assert.equal(new Set(hashes).size, 3);
 });
 
 test('reads one valid confirmed candidate without mode', async (t) => {
@@ -259,6 +283,12 @@ for (const logicalDay of ['2026-8-25', '2026-02-30', '../2026-08-25', '2026-08-2
     assert.equal(result.source_file, undefined);
   });
 }
+
+test('strict protocol regexes reject a logical day with trailing newline', async (t) => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'autolog-reader-'));
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+  assert.equal((await readCandidates(directory, `${DAY}\n`)).ok, false);
+});
 
 test('constructs source path only from configured directory and valid day', async (t) => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'autolog-reader-'));
