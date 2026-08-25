@@ -3,3 +3,5 @@ coverage/
 *.log
 .env
 dtp-output/
+state/
+production-test/
