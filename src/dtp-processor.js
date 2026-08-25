@@ -4,7 +4,9 @@ const crypto = require('node:crypto');
 const { deriveRecordMode, validateDtpProposal } = require('./dtp-proposal-validator');
 const { expectedSource, validateFinalDtp, validateReaderResult } = require('./dtp-validator');
 const { createProcessingKey, validateGenerationProfile } = require('./processing-key');
-const { canonicalJson, isNonEmptyString, sha256 } = require('./protocol-utils');
+const {
+  canonicalJson, hasExactFields, isNonEmptyString, sha256,
+} = require('./protocol-utils');
 
 function failure(error_code, reason) {
   return { ok: false, error_code, reason };
@@ -74,19 +76,20 @@ async function processDtp(reader, config) {
     } catch {
       return failure('provider_failed', 'provider generation failed');
     }
-    proposal = response && Object.prototype.hasOwnProperty.call(response, 'proposal')
-      ? response.proposal : response;
-    requestId = response && Object.prototype.hasOwnProperty.call(response, 'request_id')
-      ? response.request_id : null;
-    if (!(requestId === null || isNonEmptyString(requestId))) {
-      return failure('provider_failed', 'provider request ID is invalid');
+    if (!hasExactFields(response, ['proposal', 'request_id'])
+        || !(response.request_id === null || isNonEmptyString(response.request_id))) {
+      return failure('provider_failed', 'provider response wrapper is invalid');
     }
+    proposal = response.proposal;
+    requestId = response.request_id;
     const validation = validateDtpProposal(proposal, reader.candidates);
     if (!validation.ok) return failure('invalid_proposal', validation.reason);
   }
   const candidateMap = new Map(reader.candidates.map((candidate) => [candidate.id, candidate]));
   const records = proposal.records.map((record, index) => {
     const canonicalRecord = canonicalJson(record);
+    const time = structuredClone(record.time);
+    const proposalResolution = structuredClone(record.resolution);
     return {
       record_id: `dr_${sha256(Buffer.from(`${processingKey}\n${index}\n${canonicalRecord}`, 'utf8'))}`,
       kind: record.kind,
@@ -95,11 +98,11 @@ async function processDtp(reader, config) {
       retention_reason: record.retention_reason,
       source_candidate_ids: [...record.source_candidate_ids],
       mode: deriveRecordMode(record, candidateMap),
-      time: record.time,
+      time,
       resolution: {
-        kind: record.resolution.kind,
-        status: record.resolution.kind === 'conflict' ? 'unresolved' : 'resolved',
-        ...Object.fromEntries(Object.entries(record.resolution).filter(([key]) => key !== 'kind')),
+        kind: proposalResolution.kind,
+        status: proposalResolution.kind === 'conflict' ? 'unresolved' : 'resolved',
+        ...Object.fromEntries(Object.entries(proposalResolution).filter(([key]) => key !== 'kind')),
       },
     };
   });
@@ -124,7 +127,11 @@ async function processDtp(reader, config) {
     sources: reader.candidates.map(expectedSource),
     records,
   };
-  const finalValidation = validateFinalDtp(packet, reader);
+  const finalValidation = validateFinalDtp(packet, reader, {
+    processor_version: config.processor_version,
+    instruction_version: config.instruction_version,
+    generation_profile: profile,
+  });
   return finalValidation.ok ? { ok: true, packet }
     : failure('invalid_final_dtp', finalValidation.reason);
 }

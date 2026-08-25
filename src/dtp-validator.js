@@ -5,6 +5,7 @@ const {
   deriveRecordMode,
   validateDtpProposal,
 } = require('./dtp-proposal-validator');
+const { createProcessingKey, validateGenerationProfile } = require('./processing-key');
 const {
   hasExactFields,
   isCanonicalUuid,
@@ -34,12 +35,25 @@ function expectedSource(candidate) {
     mode: candidate.mode ?? null,
     when: candidate.when ?? null,
     context: candidate.context ?? null,
-    relation: candidate.relation ?? null,
+    relation: candidate.relation === undefined ? null : { ...candidate.relation },
   };
 }
 
-function sameJson(left, right) {
-  return JSON.stringify(left) === JSON.stringify(right);
+function sameSource(source, expected) {
+  if (source.candidate_id !== expected.candidate_id
+      || source.captured_at !== expected.captured_at
+      || source.claim !== expected.claim
+      || source.evidence !== expected.evidence
+      || source.mode !== expected.mode
+      || source.when !== expected.when
+      || source.context !== expected.context) return false;
+  if (source.relation === null || expected.relation === null) {
+    return source.relation === expected.relation;
+  }
+  return hasExactFields(source.relation, ['type', 'target_hint'])
+    && hasExactFields(expected.relation, ['type', 'target_hint'])
+    && source.relation.type === expected.relation.type
+    && source.relation.target_hint === expected.relation.target_hint;
 }
 
 function finalResolutionToProposal(resolution) {
@@ -72,9 +86,18 @@ function fail(reason) {
   return { ok: false, reason };
 }
 
-function validateFinalDtp(packet, reader) {
+function validateFinalDtp(packet, reader, context) {
   try {
     if (!validateReaderResult(reader)) return fail('reader result is invalid');
+    const zero = reader.candidate_count === 0;
+    if (!hasExactFields(context, [
+      'processor_version', 'instruction_version', 'generation_profile',
+    ]) || !isNonEmptyString(context.processor_version)
+        || !isNonEmptyString(context.instruction_version)
+        || (zero && context.generation_profile !== null)
+        || (!zero && !validateGenerationProfile(context.generation_profile))) {
+      return fail('final validation context is invalid');
+    }
     if (!hasExactFields(packet, [
       'schema_version', 'logical_day', 'generated_at', 'run_id', 'processing_key',
       'processor_version', 'instruction_version', 'input', 'generation', 'sources', 'records',
@@ -85,8 +108,10 @@ function validateFinalDtp(packet, reader) {
         || !isCanonicalUuid(packet.run_id.slice(4))
         || typeof packet.processing_key !== 'string' || !packet.processing_key.startsWith('pk_')
         || !isSha256(packet.processing_key.slice(3))
-        || !isNonEmptyString(packet.processor_version)
-        || !isNonEmptyString(packet.instruction_version)) return fail('final DTP metadata is invalid');
+        || packet.processor_version !== context.processor_version
+        || packet.instruction_version !== context.instruction_version) {
+      return fail('final DTP metadata is invalid');
+    }
     if (!hasExactFields(packet.input, ['source_status', 'candidate_count', 'source_sha256'])
         || packet.input.source_status !== reader.source_status
         || packet.input.candidate_count !== reader.candidate_count
@@ -94,21 +119,34 @@ function validateFinalDtp(packet, reader) {
     if (!hasExactFields(packet.generation, ['provider', 'model', 'request_id'])) {
       return fail('generation metadata fields are invalid');
     }
-    const zero = reader.candidate_count === 0;
     if (zero) {
       if (packet.generation.provider !== null || packet.generation.model !== null
           || packet.generation.request_id !== null) return fail('zero-input generation must be null');
     } else if (!isNonEmptyString(packet.generation.provider)
         || !isNonEmptyString(packet.generation.model)
+        || packet.generation.provider !== context.generation_profile.provider
+        || packet.generation.model !== context.generation_profile.model
         || !(packet.generation.request_id === null || isNonEmptyString(packet.generation.request_id))) {
       return fail('present generation metadata is invalid');
+    }
+    const expectedProcessingKey = createProcessingKey({
+      logical_day: reader.logical_day,
+      source_status: reader.source_status,
+      source_sha256: reader.source_sha256,
+      candidate_count: reader.candidate_count,
+      processor_version: context.processor_version,
+      instruction_version: context.instruction_version,
+      generation_profile: context.generation_profile,
+    });
+    if (packet.processing_key !== expectedProcessingKey) {
+      return fail('processing key is not deterministic');
     }
     if (!Array.isArray(packet.sources) || packet.sources.length !== reader.candidates.length) {
       return fail('sources do not match reader candidates');
     }
     for (let index = 0; index < packet.sources.length; index += 1) {
       if (!hasExactFields(packet.sources[index], SOURCE_FIELDS)
-          || !sameJson(packet.sources[index], expectedSource(reader.candidates[index]))) {
+          || !sameSource(packet.sources[index], expectedSource(reader.candidates[index]))) {
         return fail('source snapshot does not exactly match reader order and values');
       }
     }
