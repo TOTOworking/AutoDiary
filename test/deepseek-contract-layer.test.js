@@ -31,9 +31,13 @@ function proposal(overrides = {}) {
 test('prompt builder emits bounded instructions and the semantic request', () => {
   const prompt = buildDeepSeekPrompt(REQUEST);
   for (const term of ['record_id', 'processing_key', 'provenance', 'JSON only']) {
-    assert.equal(prompt.includes(term), true);
+    assert.equal(prompt.instructions.includes(term), true);
   }
-  assert.equal(prompt.includes(ID), true);
+  const input = JSON.parse(prompt.input);
+  assert.equal(input.candidates[0].id, ID);
+  assert.equal(input.candidates[0].mode, 'confirmed');
+  assert.equal(input.candidates[0].when, null);
+  assert.equal(input.logical_day, '2026-08-25');
 });
 
 test('proposal schema is closed and uses the Candidate V1 UUID structure', () => {

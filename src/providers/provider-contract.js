@@ -12,6 +12,18 @@ const PROVIDER_ERROR_CODES = new Set([
   'provider_not_implemented',
   'provider_failed',
   'invalid_provider_response',
+  'missing_api_key',
+  'invalid_config',
+  'timeout',
+  'network_error',
+  'authentication_failed',
+  'insufficient_balance',
+  'rate_limited',
+  'http_error',
+  'service_error',
+  'invalid_response',
+  'incomplete_response',
+  'invalid_structured_output',
 ]);
 const FORBIDDEN_OUTPUT_FIELDS = new Set([
   'processing_key', 'record_id', 'sources', 'source_snapshot', 'source_snapshots',

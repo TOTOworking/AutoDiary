@@ -14,6 +14,14 @@ function closedObject(properties, required = Object.keys(properties)) {
   return { type: 'object', additionalProperties: false, properties, required };
 }
 
+function deepFreeze(value) {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const nested of Object.values(value)) deepFreeze(nested);
+  }
+  return value;
+}
+
 const idArray = {
   type: 'array', minItems: 1, uniqueItems: true,
   items: { type: 'string', pattern: CANDIDATE_ID_PATTERN },
@@ -71,9 +79,9 @@ const record = closedObject({
   time,
   resolution,
 });
-const DEEPSEEK_PROPOSAL_SCHEMA = closedObject({
+const DEEPSEEK_PROPOSAL_SCHEMA = deepFreeze(closedObject({
   records: { type: 'array', items: record },
-});
+}));
 
 function isStringArray(value) {
   return Array.isArray(value) && value.every(isNonEmptyString);

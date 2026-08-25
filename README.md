@@ -58,9 +58,9 @@ there is no production provider or provider network call in this slice.
 ## Provider layer status
 
 The DTP Provider interface is implemented, and test providers pass through its
-closed request/response boundary. A DeepSeek adapter skeleton is present only to
-prepare for a future integration. It performs no network requests, does not read
-credentials, and does not provide real DeepSeek support yet.
+closed request/response boundary. The DeepSeek Responses API transport is
+implemented and locally tested only with injected fake fetch functions. No real
+DeepSeek request has been made; a real-credential smoke test remains pending.
 
 ```powershell
 npm test
