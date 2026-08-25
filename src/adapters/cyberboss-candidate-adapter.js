@@ -1,6 +1,8 @@
 'use strict';
 
-const { isNonEmptyString, isPlainObject, isValidDateTime, sha256 } = require('../protocol-utils');
+const {
+  isNonEmptyString, isPlainObject, isValidDate, isValidDateTime, sha256,
+} = require('../protocol-utils');
 const { validateCandidate } = require('../candidate-reader');
 
 const ADAPTER_VERSION = 'cyberboss-candidate-adapter.v1';
@@ -28,6 +30,21 @@ function classifyMode(text) {
   if (/(如果|若是|假如|只要|unless|\bif\b)/i.test(text)) return 'conditional';
   if (/(可能|也许|大概|不确定|似乎|maybe|perhaps|probably|uncertain)/i.test(text)) return 'uncertain';
   if (/(计划|打算|准备|将要|之后要|plan(?:ned)?|intend|going to)/i.test(text)) return 'planned';
+  return null;
+}
+
+function extractWhen(text) {
+  const pattern = /\d{4}-\d{2}-\d{2}|\d{4}年\d{1,2}月\d{1,2}日|今天|昨天|明天|后天/g;
+  for (const match of text.matchAll(pattern)) {
+    const value = match[0];
+    if (/^\d{4}-/.test(value) && !isValidDate(value)) continue;
+    if (/^\d{4}年/.test(value)) {
+      const parts = /^(\d{4})年(\d{1,2})月(\d{1,2})日$/.exec(value);
+      const normalized = `${parts[1]}-${parts[2].padStart(2, '0')}-${parts[3].padStart(2, '0')}`;
+      if (!isValidDate(normalized)) continue;
+    }
+    return value;
+  }
   return null;
 }
 
@@ -87,6 +104,8 @@ function adaptCyberbossExport(jsonl) {
     };
     const mode = classifyMode(record.text);
     if (mode !== null) candidate.mode = mode;
+    const when = extractWhen(record.text);
+    if (when !== null) candidate.when = when;
     if (record.context !== null) candidate.context = record.context;
     const candidateError = validateCandidate(candidate);
     if (candidateError) return failure('invalid_candidate', 'candidate generation failed', lineNumber);
@@ -106,4 +125,5 @@ module.exports = {
   EXPORT_SCHEMA_VERSION,
   adaptCyberbossExport,
   candidateId,
+  extractWhen,
 };

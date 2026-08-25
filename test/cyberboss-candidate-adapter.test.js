@@ -74,3 +74,30 @@ test('classifies only explicit planned, uncertain, and conditional language', ()
     assert.equal(result.candidates[0].mode, mode);
   }
 });
+
+test('extracts supported explicit time expressions without rewriting them', () => {
+  const cases = [
+    ['今天喝水', '今天'],
+    ['昨天跑步', '昨天'],
+    ['明天跑步', '明天'],
+    ['后天跑步', '后天'],
+    ['2026-08-25记录体重', '2026-08-25'],
+    ['2026年8月25日记录体重', '2026年8月25日'],
+  ];
+  for (const [text, when] of cases) {
+    const result = adaptCyberbossExport(jsonl([source({ text })]));
+    assert.equal(result.candidates[0].when, when);
+    assert.equal(result.candidates[0].claim, text);
+    assert.equal(result.candidates[0].evidence, text);
+    assert.equal(validateCandidate(result.candidates[0]), null);
+  }
+});
+
+test('omits when for absent or deliberately unsupported vague time language', () => {
+  for (const text of ['喝水2000毫升', '最近喝水', '以前跑步', '有时候喝水', '可能跑步', '大概前几天喝水']) {
+    const result = adaptCyberbossExport(jsonl([source({ text })]));
+    assert.equal(Object.hasOwn(result.candidates[0], 'when'), false);
+    assert.equal(result.candidates[0].claim, text);
+    assert.equal(result.candidates[0].evidence, text);
+  }
+});
