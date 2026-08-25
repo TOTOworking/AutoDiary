@@ -55,6 +55,13 @@ creates deterministic processing and record IDs. A separate Final DTP validator
 rechecks the complete packet against the Reader result. Tests use a fake provider;
 there is no production provider or provider network call in this slice.
 
+## Provider layer status
+
+The DTP Provider interface is implemented, and test providers pass through its
+closed request/response boundary. A DeepSeek adapter skeleton is present only to
+prepare for a future integration. It performs no network requests, does not read
+credentials, and does not provide real DeepSeek support yet.
+
 ```powershell
 npm test
 npm run check

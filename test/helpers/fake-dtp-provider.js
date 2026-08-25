@@ -1,24 +1,28 @@
 'use strict';
 
 const crypto = require('node:crypto');
+const { createProvider } = require('../../src/providers/provider-contract');
 
 class FakeDtpProvider {
   constructor(proposal, options = {}) {
-    this.provider = options.provider || 'fake';
-    this.model = options.model || 'fake-v1';
-    this.config_fingerprint = options.config_fingerprint || crypto.createHash('sha256').update('fake').digest('hex');
-    this.proposal = proposal;
-    this.request_id = options.request_id ?? 'req_test';
-    this.error = options.error;
-    this.call_count = 0;
-    this.requests = [];
-  }
-
-  async generateStructured(request) {
-    this.call_count += 1;
-    this.requests.push(request);
-    if (this.error) throw this.error;
-    return { proposal: this.proposal, request_id: this.request_id };
+    const state = { call_count: 0, requests: [] };
+    const provider = createProvider({
+      provider: options.provider || 'fake',
+      model: options.model || 'fake-v1',
+      config_fingerprint: options.config_fingerprint
+        || crypto.createHash('sha256').update('fake').digest('hex'),
+      async generateStructured(request) {
+        state.call_count += 1;
+        state.requests.push(request);
+        if (options.error) throw options.error;
+        return { proposal, request_id: options.request_id ?? 'req_test' };
+      },
+    });
+    Object.defineProperties(provider, {
+      call_count: { get: () => state.call_count },
+      requests: { get: () => state.requests },
+    });
+    return provider;
   }
 }
 

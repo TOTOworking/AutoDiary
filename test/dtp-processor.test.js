@@ -51,7 +51,9 @@ test('present input calls provider exactly once and preserves source and planned
   assert.equal(result.packet.sources[0].context, null);
   assert.equal(result.packet.sources[0].relation, null);
   assert.equal(validateFinalDtp(result.packet, r, validationContext(provider)).ok, true);
-  assert.deepEqual(Object.keys(provider.requests[0]).sort(), ['candidates', 'logical_day', 'proposal_schema_version']);
+  assert.deepEqual(Object.keys(provider.requests[0]).sort(), [
+    'candidates', 'constraints', 'instructions', 'request_id', 'schema_version',
+  ]);
 });
 
 test('uncertain source cannot be mechanically upgraded', async () => {
@@ -60,17 +62,17 @@ test('uncertain source cannot be mechanically upgraded', async () => {
   assert.equal(result.packet.records[0].mode, 'uncertain');
 });
 
-test('provider cannot supply mode, provenance, metadata, or invented IDs', async () => {
+test('provider boundary rejects metadata while proposal validation rejects invented IDs', async () => {
   const r = reader();
-  for (const proposal of [
-    { records: [record(undefined, { mode: 'confirmed' })] },
-    { records: [record(undefined, { sources: [] })] },
-    { records: [record(undefined, { record_id: 'dr_fake' })] },
-    { records: [record(['ce_423e4567-e89b-12d3-a456-426614174000'])] },
+  for (const [proposal, errorCode] of [
+    [{ records: [record(undefined, { mode: 'confirmed' })] }, 'provider_failed'],
+    [{ records: [record(undefined, { sources: [] })] }, 'provider_failed'],
+    [{ records: [record(undefined, { record_id: 'dr_fake' })] }, 'provider_failed'],
+    [{ records: [record(['ce_423e4567-e89b-12d3-a456-426614174000'])] }, 'invalid_proposal'],
   ]) {
     const result = await processDtp(r, { ...FIXED, provider: new FakeDtpProvider(proposal) });
     assert.equal(result.ok, false);
-    assert.equal(result.error_code, 'invalid_proposal');
+    assert.equal(result.error_code, errorCode);
     assert.equal(result.packet, undefined);
   }
 });

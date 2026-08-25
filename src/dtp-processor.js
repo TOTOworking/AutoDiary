@@ -4,6 +4,7 @@ const crypto = require('node:crypto');
 const { deriveRecordMode, validateDtpProposal } = require('./dtp-proposal-validator');
 const { expectedSource, validateFinalDtp, validateReaderResult } = require('./dtp-validator');
 const { createProcessingKey, validateGenerationProfile } = require('./processing-key');
+const { isProvider } = require('./providers/provider-contract');
 const {
   canonicalJson, hasExactFields, isNonEmptyString, sha256,
 } = require('./protocol-utils');
@@ -21,7 +22,7 @@ function validateConfig(config, needsProvider) {
   if (!config || !isNonEmptyString(config.processor_version)
       || !isNonEmptyString(config.instruction_version)) return false;
   if (!needsProvider) return true;
-  return config.provider && typeof config.provider.generateStructured === 'function'
+  return isProvider(config.provider)
     && validateGenerationProfile({
       provider: config.provider.provider,
       model: config.provider.model,
@@ -29,16 +30,18 @@ function validateConfig(config, needsProvider) {
     });
 }
 
-function providerRequest(reader) {
+function providerRequest(reader, instructionVersion) {
   return {
-    proposal_schema_version: 'dtp-proposal.v1',
-    logical_day: reader.logical_day,
+    request_id: null,
     candidates: reader.candidates.map((candidate) => ({
       ...candidate,
       ...(candidate.relation === undefined ? {} : {
         relation: { ...candidate.relation },
       }),
     })),
+    schema_version: 'dtp-proposal.v1',
+    instructions: { version: instructionVersion },
+    constraints: { logical_day: reader.logical_day },
   };
 }
 
@@ -72,7 +75,10 @@ async function processDtp(reader, config) {
   if (needsProvider) {
     let response;
     try {
-      response = await config.provider.generateStructured(providerRequest(reader));
+      response = await config.provider.generateStructured(providerRequest(
+        reader,
+        config.instruction_version,
+      ));
     } catch {
       return failure('provider_failed', 'provider generation failed');
     }
