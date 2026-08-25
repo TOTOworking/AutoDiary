@@ -96,6 +96,10 @@ Source Ledger V1 provides append-only, deterministic cross-run source identity,
 duplicate and source-mutation detection without storing raw chat content. Scheduler
 integration is not implemented.
 
+Run State Store V1 persists one closed manifest per logical day with checkpointed,
+fail-closed stage transitions and verified atomic replacement. Manifests contain no
+raw chat or secrets. Scheduler integration is not implemented.
+
 ```powershell
 npm test
 npm run check
