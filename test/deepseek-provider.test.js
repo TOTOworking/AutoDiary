@@ -123,6 +123,58 @@ test('completed reasoning plus one assistant message succeeds without exposing r
   assert.equal(JSON.stringify(result).includes('private reasoning'), false);
 });
 
+test('extractor accepts legal response metadata and optional message status', async () => {
+  const outputText = {
+    type: 'output_text',
+    text: JSON.stringify(PROPOSAL),
+    annotations: [],
+    logprobs: [],
+  };
+  for (const message of [
+    {
+      type: 'message', role: 'assistant', content: [outputText],
+    },
+    {
+      type: 'message', status: 'completed', role: 'assistant',
+      content: [{ type: 'response_metadata', value: 'ignored' }, outputText],
+    },
+  ]) {
+    const provider = createDeepSeekProvider(config(async () => response(200, envelope({
+      output: [{ type: 'reasoning' }, message],
+    }))));
+    assert.deepEqual(await provider.generateStructured(REQUEST), {
+      proposal: PROPOSAL, request_id: 'resp_test',
+    });
+  }
+});
+
+test('extractor rejects multiple output_text items', async () => {
+  const text = { type: 'output_text', text: JSON.stringify(PROPOSAL) };
+  const provider = createDeepSeekProvider(config(async () => response(200, envelope({
+    output: [{
+      type: 'message', status: 'completed', role: 'assistant',
+      content: [text, { ...text }],
+    }],
+  }))));
+  await assert.rejects(
+    provider.generateStructured(REQUEST),
+    (error) => error.code === 'invalid_response',
+  );
+});
+
+test('extractor rejects a non-completed message status', async () => {
+  const provider = createDeepSeekProvider(config(async () => response(200, envelope({
+    output: [{
+      type: 'message', status: 'in_progress', role: 'assistant',
+      content: [{ type: 'output_text', text: JSON.stringify(PROPOSAL) }],
+    }],
+  }))));
+  await assert.rejects(
+    provider.generateStructured(REQUEST),
+    (error) => error.code === 'invalid_response',
+  );
+});
+
 test('invalid, failed, incomplete, and malformed envelopes fail closed', async () => {
   const cases = [
     [{}, 'invalid_response'],

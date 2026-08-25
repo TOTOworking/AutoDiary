@@ -1,6 +1,8 @@
 'use strict';
 
-const { canonicalJson, hasExactFields, isNonEmptyString, isPlainObject, sha256 } = require('../protocol-utils');
+const {
+  canonicalJson, isNonEmptyString, isPlainObject, sha256,
+} = require('../protocol-utils');
 const { createProvider, createProviderError, isProviderError } = require('./provider-contract');
 const { DEEPSEEK_DTP_INSTRUCTIONS, buildDeepSeekPrompt } = require('./deepseek/prompt-builder');
 const { DEEPSEEK_PROPOSAL_SCHEMA } = require('./deepseek/proposal-schema');
@@ -88,14 +90,24 @@ function extractOutput(envelope) {
   }
   if (messages.length !== 1) throw safeError('invalid_response', 'DeepSeek response output is invalid');
   const message = messages[0];
-  if (message.status !== 'completed' || message.role !== 'assistant'
-      || !Array.isArray(message.content) || message.content.length !== 1
-      || !hasExactFields(message.content[0], ['type', 'text'])
-      || message.content[0].type !== 'output_text'
-      || !isNonEmptyString(message.content[0].text)) {
+  if (message.status !== undefined && message.status !== 'completed'
+      || message.role !== 'assistant' || !Array.isArray(message.content)) {
     throw safeError('invalid_response', 'DeepSeek response output is invalid');
   }
-  return { id: envelope.id, text: message.content[0].text };
+  const outputTexts = message.content.filter((item) => (
+    isPlainObject(item) && item.type === 'output_text'
+  ));
+  const hasForbiddenContent = message.content.some((item) => (
+    !isPlainObject(item)
+    || typeof item.type !== 'string'
+    || item.type.includes('function')
+    || item.type.includes('tool')
+  ));
+  if (hasForbiddenContent || outputTexts.length !== 1
+      || !isNonEmptyString(outputTexts[0].text)) {
+    throw safeError('invalid_response', 'DeepSeek response output is invalid');
+  }
+  return { id: envelope.id, text: outputTexts[0].text };
 }
 
 async function requestDeepSeek(config, request) {
