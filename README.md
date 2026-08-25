@@ -77,6 +77,14 @@ Artifact Adapter and deterministic Module Router to Obsidian Writer dry-run
 results. Dry-run reads only explicitly supplied files and never applies a write.
 Real Vault synchronization is not enabled.
 
+Manual preview command:
+
+```powershell
+node src/index.js autolog preview ARTIFACT_FILE --vault VAULT_DIR
+```
+
+The command is always a dry run. It does not expose an apply mode.
+
 ```powershell
 npm test
 npm run check

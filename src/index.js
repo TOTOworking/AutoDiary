@@ -4,24 +4,32 @@
 const { getCandidateDirectory } = require('./config');
 const { readCandidates } = require('./candidate-reader');
 const { runDtpCli } = require('./cli/dtp-cli');
+const { runAutologCli } = require('./cli/autolog-cli');
 
 async function main(argv = process.argv.slice(2), dependencies = {}) {
+  const writeOutput = dependencies.write_output
+    || ((value) => process.stdout.write(value));
+  if (argv[0] === 'autolog') {
+    const result = await runAutologCli(argv.slice(1), dependencies);
+    writeOutput(`${JSON.stringify(result, null, 2)}\n`);
+    return result.ok ? 0 : 1;
+  }
   if (argv[0] === 'dtp') {
     const result = await runDtpCli(argv.slice(1), dependencies);
-    process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+    writeOutput(`${JSON.stringify(result, null, 2)}\n`);
     return result.ok ? 0 : 1;
   }
   if (argv.length !== 3 || argv[0] !== 'candidates' || argv[1] !== 'read') {
-    process.stdout.write(`${JSON.stringify({
+    writeOutput(`${JSON.stringify({
       ok: false,
       error_code: 'invalid_command',
-      usage: 'node src/index.js candidates read YYYY-MM-DD | dtp generate YYYY-MM-DD [--output DIRECTORY]',
+      usage: 'node src/index.js candidates read YYYY-MM-DD | dtp generate YYYY-MM-DD [--output DIRECTORY] | autolog preview ARTIFACT_FILE --vault VAULT_DIR',
     }, null, 2)}\n`);
     return 1;
   }
 
   const result = await readCandidates(getCandidateDirectory(), argv[2]);
-  process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
+  writeOutput(`${JSON.stringify(result, null, 2)}\n`);
   return result.ok ? 0 : 1;
 }
 

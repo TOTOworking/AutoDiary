@@ -60,14 +60,11 @@ test('DTP CLI fails safely when the API key is missing', async () => {
 
 test('index dispatches dtp generate and returns a nonzero safe failure', async () => {
   const writes = [];
-  const originalWrite = process.stdout.write;
-  process.stdout.write = (chunk) => { writes.push(String(chunk)); return true; };
-  try {
-    const exitCode = await main(['dtp', 'generate', DAY], dependencies({ env: {} }));
-    assert.equal(exitCode, 1);
-  } finally {
-    process.stdout.write = originalWrite;
-  }
+  const exitCode = await main(['dtp', 'generate', DAY], dependencies({
+    env: {},
+    write_output: (chunk) => { writes.push(String(chunk)); },
+  }));
+  assert.equal(exitCode, 1);
   const output = writes.join('');
   assert.equal(JSON.parse(output).error_code, 'missing_api_key');
   assert.equal(output.includes('stack'), false);

@@ -19,15 +19,14 @@ function candidate(id) {
 
 async function runCli(directory, day) {
   const previousDirectory = process.env.AUTOLOG_CANDIDATE_DIR;
-  const previousWrite = process.stdout.write;
   let stdout = '';
   process.env.AUTOLOG_CANDIDATE_DIR = directory;
-  process.stdout.write = (chunk) => { stdout += chunk; return true; };
   try {
-    const status = await main(['candidates', 'read', day]);
+    const status = await main(['candidates', 'read', day], {
+      write_output: (chunk) => { stdout += chunk; },
+    });
     return { status, stdout, stderr: '' };
   } finally {
-    process.stdout.write = previousWrite;
     if (previousDirectory === undefined) delete process.env.AUTOLOG_CANDIDATE_DIR;
     else process.env.AUTOLOG_CANDIDATE_DIR = previousDirectory;
   }
