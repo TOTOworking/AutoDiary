@@ -46,6 +46,36 @@ test('known rules produce Writer-compatible intents from registry paths only', (
   }
 });
 
+test('measurement records route by deterministic hydration and weight keywords', () => {
+  const cases = [
+    ['2026-08-25饮水2000毫升。', 'hydration_tracker'],
+    ['饮水量 2000ml', 'hydration_tracker'],
+    ['今日体重 60公斤', 'health_weight'],
+    ['体重 120斤', 'health_weight'],
+  ];
+  for (const [statement, moduleId] of cases) {
+    const result = routeDtpToWriteIntents(packet({ records: [record({
+      kind: 'measurement', statement,
+    })] }));
+    assert.equal(result.ok, true);
+    assert.equal(result.intents[0].module_id, moduleId);
+    assert.equal(validateWriteIntent(result.intents[0]), null);
+  }
+});
+
+test('unknown measurement remains unrouted', () => {
+  assert.deepEqual(
+    routeDtpToWriteIntents(packet({ records: [record({
+      kind: 'measurement', statement: '室内温度 24 度',
+    })] })),
+    {
+      ok: false,
+      error_code: 'unrouted_record',
+      reason: 'record has no deterministic module route',
+    },
+  );
+});
+
 test('unknown records fail closed without partial intents', () => {
   assert.deepEqual(
     routeDtpToWriteIntents(packet({ records: [record({
