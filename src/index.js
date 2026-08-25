@@ -26,7 +26,7 @@ async function main(argv = process.argv.slice(2), dependencies = {}) {
     writeOutput(`${JSON.stringify({
       ok: false,
       error_code: 'invalid_command',
-      usage: 'node src/index.js candidates read YYYY-MM-DD | dtp generate YYYY-MM-DD [--output DIRECTORY] | autolog preview|apply ARTIFACT_FILE --vault VAULT_DIR | autolog run-daily --day YYYY-MM-DD --source SOURCE_FILE --vault VAULT_DIR --preview',
+      usage: 'node src/index.js candidates read YYYY-MM-DD | dtp generate YYYY-MM-DD [--output DIRECTORY] | autolog preview|apply ARTIFACT_FILE --vault VAULT_DIR | autolog run-daily --day YYYY-MM-DD --candidates CANDIDATE_FILE --vault VAULT_DIR --preview',
     }, null, 2)}\n`);
     return 1;
   }

@@ -6,7 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const test = require('node:test');
 
-const { readCandidates } = require('../src/candidate-reader');
+const { readCandidateFile, readCandidates } = require('../src/candidate-reader');
 const { getCandidateDirectory } = require('../src/config');
 
 const DAY = '2026-08-25';
@@ -68,6 +68,21 @@ test('reads one valid confirmed candidate without mode', async (t) => {
   const { directory } = await fixture(t, [JSON.stringify(candidate)]);
   const result = await readCandidates(directory, DAY);
   assert.equal(result.ok, true);
+  assert.equal(result.candidate_count, 1);
+  assert.deepEqual(result.candidates, [candidate]);
+});
+
+test('reads only an explicitly specified Candidate file', async (t) => {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'autolog-reader-'));
+  t.after(() => fs.rm(directory, { recursive: true, force: true }));
+  const candidate = validCandidate();
+  const explicitFile = path.join(directory, 'explicit-handoff.jsonl');
+  await fs.writeFile(explicitFile, `${JSON.stringify(candidate)}\n`);
+  await fs.writeFile(path.join(directory, `${DAY}.jsonl`), '{invalid}\n');
+
+  const result = await readCandidateFile(explicitFile, DAY);
+  assert.equal(result.ok, true);
+  assert.equal(result.source_file, explicitFile);
   assert.equal(result.candidate_count, 1);
   assert.deepEqual(result.candidates, [candidate]);
 });

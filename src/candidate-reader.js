@@ -108,7 +108,7 @@ function failure(logicalDay, sourceFile, line, reason) {
   return result;
 }
 
-async function readCandidates(candidateDirectory, logicalDay) {
+async function readCandidateFile(candidateFile, logicalDay) {
   if (!isValidLogicalDay(logicalDay)) {
     return {
       ok: false,
@@ -117,16 +117,16 @@ async function readCandidates(candidateDirectory, logicalDay) {
       reason: 'logical day must be a real calendar date in YYYY-MM-DD format',
     };
   }
-  if (typeof candidateDirectory !== 'string' || candidateDirectory.length === 0) {
+  if (typeof candidateFile !== 'string' || candidateFile.length === 0) {
     return {
       ok: false,
-      error_code: 'invalid_candidate_directory',
+      error_code: 'invalid_candidate_file',
       logical_day: logicalDay,
-      reason: 'candidate directory must be a non-empty path string',
+      reason: 'candidate file must be a non-empty path string',
     };
   }
 
-  const sourceFile = path.join(candidateDirectory, `${logicalDay}.jsonl`);
+  const sourceFile = candidateFile;
   let bytes;
   try {
     bytes = await fs.readFile(sourceFile);
@@ -195,9 +195,30 @@ async function readCandidates(candidateDirectory, logicalDay) {
   };
 }
 
+async function readCandidates(candidateDirectory, logicalDay) {
+  if (!isValidLogicalDay(logicalDay)) {
+    return {
+      ok: false,
+      error_code: 'invalid_logical_day',
+      logical_day: logicalDay,
+      reason: 'logical day must be a real calendar date in YYYY-MM-DD format',
+    };
+  }
+  if (typeof candidateDirectory !== 'string' || candidateDirectory.length === 0) {
+    return {
+      ok: false,
+      error_code: 'invalid_candidate_directory',
+      logical_day: logicalDay,
+      reason: 'candidate directory must be a non-empty path string',
+    };
+  }
+  return readCandidateFile(path.join(candidateDirectory, `${logicalDay}.jsonl`), logicalDay);
+}
+
 module.exports = {
   isValidCapturedAt,
   isValidLogicalDay,
+  readCandidateFile,
   readCandidates,
   validateCandidate,
 };

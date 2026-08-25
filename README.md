@@ -96,6 +96,10 @@ Source Ledger V1 provides append-only, deterministic cross-run source identity,
 duplicate and source-mutation detection without storing raw chat content. Scheduler
 integration is not implemented.
 
+The Cyberboss Candidate Adapter is a legacy/offline conversion utility for
+versioned raw exports. The production Daily Runner consumes an explicitly provided
+Candidate Event V1 JSONL file and does not call the adapter or Source Ledger.
+
 Run State Store V1 persists one closed manifest per logical day with checkpointed,
 fail-closed stage transitions and verified atomic replacement. Manifests contain no
 raw chat or secrets. Scheduler integration is not implemented.

@@ -3,7 +3,7 @@
 const crypto = require('node:crypto');
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { adaptCyberbossExport } = require('../adapters/cyberboss-candidate-adapter');
+const { readCandidateFile } = require('../candidate-reader');
 const { runDtpCli } = require('../cli/dtp-cli');
 const { readDtpArtifact } = require('../dtp-artifact-reader');
 const { createObsidianWriter } = require('../obsidian-writer');
@@ -11,7 +11,6 @@ const { canonicalJson, isValidDate, sha256 } = require('../protocol-utils');
 const { routeDtpToWriteIntents } = require('../router/module-router');
 const { createRunLock, releaseRunLock } = require('../state/run-lock');
 const { createRunStateStore } = require('../state/run-state-store');
-const { createSourceLedger } = require('../state/source-ledger');
 
 function failure(error_code, reason) { return { ok: false, error_code, reason }; }
 function safeFailure(result, fallback) {
@@ -22,8 +21,8 @@ function safeFailure(result, fallback) {
 
 async function runDaily(config, dependencies = {}) {
   if (!config || !isValidDate(config.logical_day)
-      || !path.isAbsolute(config.source_file) || !path.isAbsolute(config.vault_directory)
-      || !path.isAbsolute(config.state_root) || !path.isAbsolute(config.candidate_directory)
+      || !path.isAbsolute(config.candidate_file) || !path.isAbsolute(config.vault_directory)
+      || !path.isAbsolute(config.state_root)
       || !path.isAbsolute(config.dtp_directory) || !path.isAbsolute(config.lock_path)) {
     return failure('invalid_daily_run_config', 'daily run configuration is invalid');
   }
@@ -41,48 +40,30 @@ async function runDaily(config, dependencies = {}) {
     const created = await state.createRun({ run_id: runId, logical_day: config.logical_day });
     if (!created.ok) { finalResult = safeFailure(created, 'run_state_write_failed'); return finalResult; }
     stateCreated = true;
-    let sourceText;
-    try { sourceText = await filesystem.readFile(config.source_file, 'utf8'); }
-    catch { finalResult = failure('source_read_failed', 'source export could not be read'); return finalResult; }
-    const sourceHash = sha256(Buffer.from(sourceText, 'utf8'));
-    const sourceLoaded = await state.advanceRun(config.logical_day, 'source_loaded', { source_snapshot_sha256: sourceHash });
+    const read = dependencies.read_candidate_file || readCandidateFile;
+    let readerResult;
+    try { readerResult = await read(config.candidate_file, config.logical_day); }
+    catch { finalResult = failure('candidate_read_failed', 'Candidate input could not be read'); return finalResult; }
+    if (!readerResult || readerResult.ok !== true) {
+      finalResult = readerResult && readerResult.ok === false
+        ? safeFailure(readerResult, 'candidate_read_failed')
+        : failure('candidate_read_failed', 'Candidate input could not be read');
+      return finalResult;
+    }
+    if (readerResult.source_status === 'missing') {
+      finalResult = failure('candidate_not_found', 'Candidate input file does not exist');
+      return finalResult;
+    }
+    const sourceLoaded = await state.advanceRun(config.logical_day, 'source_loaded', { source_snapshot_sha256: readerResult.source_sha256 });
     if (!sourceLoaded.ok) { finalResult = safeFailure(sourceLoaded, 'run_state_write_failed'); return finalResult; }
-
-    const adapted = (dependencies.adapt_export || adaptCyberbossExport)(sourceText);
-    if (!adapted.ok) { finalResult = safeFailure(adapted, 'adapter_failed'); return finalResult; }
-    const records = sourceText.trimEnd().split(/\r?\n/).map((line) => JSON.parse(line));
-    const ledger = (dependencies.create_ledger || createSourceLedger)({ ledger_path: path.join(config.state_root, 'source-ledger.jsonl') });
-    const selected = [];
-    const selectedSources = [];
-    for (let index = 0; index < records.length; index += 1) {
-      const source = { conversation_id: records[index].conversation_id, message_id: records[index].message_id, text: records[index].text, logical_day: config.logical_day };
-      const lookup = await ledger.lookup(source);
-      if (!lookup.ok) { finalResult = safeFailure(lookup, 'ledger_failed'); return finalResult; }
-      if (lookup.state === 'processed' || lookup.state === 'needs_review') continue;
-      if (lookup.state === 'new' || lookup.entry && lookup.entry.status === 'failed') {
-        const discovered = await ledger.recordDiscovered(source);
-        if (!discovered.ok) { finalResult = safeFailure(discovered, 'ledger_failed'); return finalResult; }
-      }
-      selected.push(adapted.candidates[index]);
-      selectedSources.push(source);
-    }
-    const candidateFile = path.join(config.candidate_directory, `${config.logical_day}.jsonl`);
-    try {
-      await filesystem.mkdir(config.candidate_directory, { recursive: true });
-      const candidateJsonl = selected.length ? `${selected.map(JSON.stringify).join('\n')}\n` : '';
-      await filesystem.writeFile(candidateFile, candidateJsonl, { encoding: 'utf8', flag: 'wx' });
-    } catch { finalResult = failure('candidate_write_failed', 'Candidate artifact could not be written'); return finalResult; }
-    for (let index = 0; index < selectedSources.length; index += 1) {
-      const written = await ledger.recordCandidateWritten(selectedSources[index], [selected[index].id]);
-      if (!written.ok) { finalResult = safeFailure(written, 'ledger_failed'); return finalResult; }
-    }
-    const candidatesBuilt = await state.advanceRun(config.logical_day, 'candidates_built', { candidate_file: candidateFile, candidate_count: selected.length });
+    const candidatesBuilt = await state.advanceRun(config.logical_day, 'candidates_built', { candidate_file: config.candidate_file, candidate_count: readerResult.candidate_count });
     if (!candidatesBuilt.ok) { finalResult = safeFailure(candidatesBuilt, 'run_state_write_failed'); return finalResult; }
 
     const runDtp = dependencies.run_dtp || runDtpCli;
     const dtpResult = await runDtp(['generate', config.logical_day, '--output', config.dtp_directory], {
       ...(dependencies.dtp_dependencies || {}),
-      env: { ...(dependencies.env || process.env), AUTOLOG_CANDIDATE_DIR: config.candidate_directory },
+      env: { ...(dependencies.env || process.env), AUTOLOG_CANDIDATE_DIR: path.dirname(config.candidate_file) },
+      read_candidates: async () => structuredClone(readerResult),
     });
     if (!dtpResult.ok) { finalResult = safeFailure(dtpResult, 'dtp_failed'); return finalResult; }
     let packet;
@@ -106,7 +87,7 @@ async function runDaily(config, dependencies = {}) {
     const previewIdentity = `sha256:${sha256(canonicalJson({ processing_key: packet.processing_key, intents: routed.intents }))}`;
     const previewed = await state.advanceRun(config.logical_day, 'previewed', { preview_identity: previewIdentity });
     if (!previewed.ok) { finalResult = safeFailure(previewed, 'run_state_write_failed'); return finalResult; }
-    finalResult = { ok: true, logical_day: config.logical_day, stage: 'previewed', candidate_count: selected.length, preview_identity: previewIdentity };
+    finalResult = { ok: true, logical_day: config.logical_day, stage: 'previewed', candidate_count: readerResult.candidate_count, preview_identity: previewIdentity };
     return finalResult;
   } catch {
     finalResult = failure('daily_run_failed', 'daily run failed');
