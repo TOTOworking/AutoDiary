@@ -2,13 +2,15 @@
 
 AutoDiary is a local-first pipeline that transforms AI conversation records into daily Markdown journals.
 
-It reads Cyberboss Candidate Event V1 JSONL and writes a chronological daily journal to an Obsidian Vault:
+The current release is **V0.1 Alpha**, an initial snapshot of the working pipeline.
+
+It accepts Candidate Event V1 JSONL and writes a chronological daily journal to an Obsidian Vault:
 
 ```text
-Cyberboss Candidate Event V1
-            ↓
-        AutoDiary
-            ↓
+Candidate Event V1 JSONL
+          ↓
+      AutoDiary
+          ↓
 Obsidian Daily Markdown
 ```
 
@@ -20,6 +22,7 @@ AutoDiary only generates reliable timeline journal material. It does not perform
 - long-term memory management
 - AI summarization
 - tracker generation
+- sleep-cycle or life-day semantic decisions
 
 Candidate claims are preserved as written and ordered by their `captured_at` timestamps.
 
@@ -29,7 +32,7 @@ Candidate claims are preserved as written and ordered by their `captured_at` tim
 - A Candidate Event V1 JSONL file
 - An existing Obsidian Vault with a `Daily` directory
 
-AutoDiary reads the Candidate file supplied on the command line. It does not call or modify Cyberboss and does not modify the Candidate Event schema.
+Users provide their own Candidate directory and Obsidian Vault path. AutoDiary reads the Candidate file supplied on the command line. The current handoff format is Candidate Event V1 JSONL; AutoDiary does not natively integrate with, call, or modify Cyberboss, and Cyberboss integration guidance may be added later. It does not modify the Candidate Event schema.
 
 ## Preview
 
