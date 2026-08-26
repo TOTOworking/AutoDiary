@@ -6,7 +6,7 @@
   "type": "commonjs",
   "scripts": {
     "test": "node --test --test-isolation=none",
-    "check": "node --check src/index.js && node --check src/candidate-reader.js && node --check src/protocol-utils.js && node --check src/cli/autodiary-cli.js && node --check src/diary/daily-diary-builder.js && node --check src/diary/daily-diary-writer.js && node --check src/diary/diary-contract.js && node --check src/diary/writer-contract.js && node --check src/state/run-lock.js && node --check test/autodiary-cli.test.js && node --check test/candidate-reader.test.js && node --check test/daily-diary-builder.test.js && node --check test/daily-diary-writer.test.js && node --check test/run-lock.test.js"
+    "check": "node --check src/index.js && node --check src/candidate-reader.js && node --check src/protocol-utils.js && node --check src/cli/autodiary-cli.js && node --check src/diary/daily-diary-builder.js && node --check src/diary/daily-diary-writer.js && node --check src/diary/diary-contract.js && node --check src/diary/writer-contract.js && node --check src/state/run-lock.js && node --check test/autodiary-cli.test.js && node --check test/candidate-reader.test.js && node --check test/daily-diary-builder.test.js && node --check test/daily-diary-writer.test.js && node --check test/run-lock.test.js && node --check test/windows-scheduler.test.js"
   },
   "engines": {
     "node": ">=20"
