@@ -3,6 +3,6 @@ coverage/
 *.log
 .env
 dtp-output/
-state/
+/state/
 production-test/
 real-test-export/

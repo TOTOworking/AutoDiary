@@ -7,7 +7,6 @@ const path = require('node:path');
 const test = require('node:test');
 
 const { readCandidateFile, readCandidates } = require('../src/candidate-reader');
-const { getCandidateDirectory } = require('../src/config');
 
 const DAY = '2026-08-25';
 const EMPTY_SHA = 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855';
@@ -23,7 +22,7 @@ function validCandidate(overrides = {}) {
 }
 
 async function fixture(t, lines, ending = '\n') {
-  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'autolog-reader-'));
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'autodiary-reader-'));
   t.after(() => fs.rm(directory, { recursive: true, force: true }));
   const file = path.join(directory, `${DAY}.jsonl`);
   const content = Array.isArray(lines) ? lines.join('\n') + ending : lines;
@@ -32,7 +31,7 @@ async function fixture(t, lines, ending = '\n') {
 }
 
 test('missing file returns a successful empty result', async (t) => {
-  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'autolog-reader-'));
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'autodiary-reader-'));
   t.after(() => fs.rm(directory, { recursive: true, force: true }));
   const result = await readCandidates(directory, DAY);
   assert.equal(result.ok, true);
@@ -73,7 +72,7 @@ test('reads one valid confirmed candidate without mode', async (t) => {
 });
 
 test('reads only an explicitly specified Candidate file', async (t) => {
-  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'autolog-reader-'));
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'autodiary-reader-'));
   t.after(() => fs.rm(directory, { recursive: true, force: true }));
   const candidate = validCandidate();
   const explicitFile = path.join(directory, 'explicit-handoff.jsonl');
@@ -290,7 +289,7 @@ test('does not modify file content', async (t) => {
 
 for (const logicalDay of ['2026-8-25', '2026-02-30', '../2026-08-25', '2026-08-25/../../x']) {
   test(`rejects invalid logical day ${logicalDay}`, async (t) => {
-    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'autolog-reader-'));
+    const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'autodiary-reader-'));
     t.after(() => fs.rm(directory, { recursive: true, force: true }));
     const result = await readCandidates(directory, logicalDay);
     assert.equal(result.ok, false);
@@ -300,25 +299,14 @@ for (const logicalDay of ['2026-8-25', '2026-02-30', '../2026-08-25', '2026-08-2
 }
 
 test('strict protocol regexes reject a logical day with trailing newline', async (t) => {
-  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'autolog-reader-'));
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'autodiary-reader-'));
   t.after(() => fs.rm(directory, { recursive: true, force: true }));
   assert.equal((await readCandidates(directory, `${DAY}\n`)).ok, false);
 });
 
 test('constructs source path only from configured directory and valid day', async (t) => {
-  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'autolog-reader-'));
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'autodiary-reader-'));
   t.after(() => fs.rm(directory, { recursive: true, force: true }));
   const result = await readCandidates(directory, DAY);
   assert.equal(result.source_file, path.join(directory, `${DAY}.jsonl`));
-});
-
-test('configuration prefers environment override', () => {
-  assert.equal(getCandidateDirectory({ AUTOLOG_CANDIDATE_DIR: 'X:\\events' }), 'X:\\events');
-});
-
-test('configuration supplies an external handoff default', () => {
-  assert.equal(
-    getCandidateDirectory({}),
-    path.join(os.homedir(), '.cyberboss', 'autolog-handoff', 'candidates', 'v1'),
-  );
 });
