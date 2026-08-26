@@ -12,7 +12,7 @@ param(
     [string] $TaskName = 'AutoDiary Daily',
 
     [ValidatePattern('^(?:[01]\d|2[0-3]):[0-5]\d$')]
-    [string] $RunAt = '02:00'
+    [string] $RunAt = '00:00'
 )
 
 $ErrorActionPreference = 'Stop'

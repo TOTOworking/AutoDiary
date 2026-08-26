@@ -27,6 +27,31 @@ async function safelyUnlink(filesystem, filename) {
   }
 }
 
+async function createVerifiedBackup(filesystem, target, originalBytes, randomUuid) {
+  let backup = `${target}.autodiary.bak`;
+  while (true) {
+    try {
+      await filesystem.copyFile(target, backup, fsConstants.COPYFILE_EXCL);
+      break;
+    } catch (error) {
+      if (!error || error.code !== 'EEXIST') {
+        return failure('write_failed', 'daily diary backup could not be created');
+      }
+      backup = `${target}.autodiary.${randomUuid()}.bak`;
+    }
+  }
+
+  try {
+    const backupBytes = await filesystem.readFile(backup);
+    if (!backupBytes.equals(originalBytes)) {
+      return failure('verification_failed', 'daily diary backup verification failed');
+    }
+  } catch {
+    return failure('verification_failed', 'daily diary backup verification failed');
+  }
+  return null;
+}
+
 function createDailyDiaryWriter(config, dependencies = {}) {
   if (!hasExactFields(config, ['authorized_root'])
       || !isNonEmptyString(config.authorized_root)
@@ -109,24 +134,14 @@ function createDailyDiaryWriter(config, dependencies = {}) {
         realParent,
         `.${path.basename(realTarget)}.autodiary.${randomUuid()}.tmp`,
       );
-      let backup = null;
       if (originalBytes !== null) {
-        backup = `${realTarget}.autodiary.bak`;
-        try {
-          await filesystem.copyFile(realTarget, backup, fsConstants.COPYFILE_EXCL);
-        } catch (error) {
-          return error && error.code === 'EEXIST'
-            ? failure('backup_exists', 'daily diary backup already exists')
-            : failure('write_failed', 'daily diary backup could not be created');
-        }
-        try {
-          const backupBytes = await filesystem.readFile(backup);
-          if (!backupBytes.equals(originalBytes)) {
-            return failure('verification_failed', 'daily diary backup verification failed');
-          }
-        } catch {
-          return failure('verification_failed', 'daily diary backup verification failed');
-        }
+        const backupError = await createVerifiedBackup(
+          filesystem,
+          realTarget,
+          originalBytes,
+          randomUuid,
+        );
+        if (backupError) return backupError;
       }
 
       try {

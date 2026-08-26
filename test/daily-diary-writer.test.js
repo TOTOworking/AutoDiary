@@ -109,15 +109,27 @@ test('unchanged Markdown performs no write or backup', async (t) => {
   await assert.rejects(fs.access(`${target}.autodiary.bak`));
 });
 
-test('an existing backup blocks replacement without changing either file', async (t) => {
+test('repeated changed applies create unique backups without overwriting history', async (t) => {
   const { target, writer } = await fixture(t);
-  await fs.writeFile(target, 'old', 'utf8');
-  await fs.writeFile(`${target}.autodiary.bak`, 'existing backup', 'utf8');
+  const versions = ['first', 'second', 'third'];
+  await fs.writeFile(target, versions[0], 'utf8');
 
-  const result = await writer.execute(INPUT);
-  assert.equal(result.error_code, 'backup_exists');
-  assert.equal(await fs.readFile(target, 'utf8'), 'old');
-  assert.equal(await fs.readFile(`${target}.autodiary.bak`, 'utf8'), 'existing backup');
+  for (const markdown of [...versions.slice(1), INPUT.markdown]) {
+    const result = await writer.execute({ ...INPUT, markdown });
+    assert.equal(result.ok, true);
+    assert.equal(result.changed, true);
+  }
+
+  const backupNames = (await fs.readdir(path.dirname(target)))
+    .filter((name) => name.startsWith(`${path.basename(target)}.autodiary`))
+    .sort();
+  assert.equal(backupNames.length, 3);
+  assert.equal(backupNames.includes(`${path.basename(target)}.autodiary.bak`), true);
+  const backupContents = await Promise.all(
+    backupNames.map((name) => fs.readFile(path.join(path.dirname(target), name), 'utf8')),
+  );
+  assert.deepEqual(new Set(backupContents), new Set(versions));
+  assert.equal(await fs.readFile(target, 'utf8'), INPUT.markdown);
 });
 
 test('atomic replacement failure preserves the original document', async (t) => {

@@ -13,6 +13,12 @@ const INSTALL_SCRIPT = path.join(ROOT, 'scripts', 'install-windows-task.ps1');
 const POWERSHELL = 'pwsh.exe';
 const DAY = '2026-08-25';
 
+test('installer defaults to midnight while retaining RunAt customization', async () => {
+  const source = await fs.readFile(INSTALL_SCRIPT, 'utf8');
+  assert.match(source, /\[string\] \$RunAt = '00:00'/);
+  assert.match(source, /\[ValidatePattern\('\^\(\?:\[01\]\\d\|2\[0-3\]\):\[0-5\]\\d\$'\)\]/);
+});
+
 async function fixture(t) {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'autodiary scheduler spaces '));
   const candidates = path.join(root, 'Candidate Events');

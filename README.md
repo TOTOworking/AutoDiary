@@ -45,12 +45,12 @@ Preview is always a dry run. It validates and builds the journal but does not cr
 node src/index.js autodiary apply --day YYYY-MM-DD --candidates FILE --vault VAULT
 ```
 
-Apply writes `Daily/YYYY-MM-DD.md`. When replacing an existing document, AutoDiary first creates and verifies `Daily/YYYY-MM-DD.md.autodiary.bak`. An existing backup blocks replacement.
+Apply writes `Daily/YYYY-MM-DD.md`. When replacing an existing document, AutoDiary first creates and verifies a sibling backup. The first backup uses `Daily/YYYY-MM-DD.md.autodiary.bak`; later backups use unique names and never overwrite backup history.
 
 ## Automatic daily writing
 
 On Windows, AutoDiary can run once per day through Task Scheduler. The default
-schedule is 02:00 local time. Each run calculates the previous local calendar
+schedule is 00:00 local time. Each run calculates the previous local calendar
 date and looks for:
 
     <CandidatesDir>\YYYY-MM-DD.jsonl
@@ -65,7 +65,7 @@ Run the installer from any directory and supply your own paths:
 
     & ".\scripts\install-windows-task.ps1" -CandidatesDir "C:\path with spaces\Candidate Events" -Vault "D:\Obsidian\My Vault"
 
-The task is named AutoDiary Daily and runs at 02:00 by default. To customize the
+The task is named AutoDiary Daily and runs at 00:00 by default. To customize the
 name or time:
 
     & ".\scripts\install-windows-task.ps1" -CandidatesDir "C:\path\to\candidates" -Vault "D:\path\to\vault" -TaskName "My AutoDiary Task" -RunAt "03:30"
